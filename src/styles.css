@@ -181,31 +181,46 @@ tbody tr:hover {
 }
 
 .name-cell {
-  min-width: 10em;
-  padding: 0;
+  min-width: 264px;
+  width: 264px;
+  padding: 6px;
   position: relative;
 }
 
 .name-cell textarea {
   width: 100%;
   min-height: 60px;
-  padding: 8px 10px 8px 10px;
+  display: block;
+  padding: 8px 6px;
   border-radius: 8px;
   border: 0;
   font-size: 0.95rem;
   line-height: 1.5;
   resize: vertical;
+  overflow: auto;
   font-family: inherit;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
+/* 连通行与外侧手柄，鼠标跨过边框时仍保持该行悬停。 */
+.name-cell::before {
+  content: "";
+  position: absolute;
+  left: -28px;
+  top: 0;
+  bottom: 0;
+  width: 28px;
+}
+
 .row-delete {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 28px;
-  height: 28px;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border-radius: 999px;
   border: none;
   background: rgba(220, 38, 38, 0.14);
@@ -221,6 +236,7 @@ tbody tr:hover {
 }
 
 .requirement-row:hover .row-delete,
+.requirement-row:focus-within .row-delete,
 .row-delete:focus-visible {
   opacity: 1;
   pointer-events: auto;
@@ -237,6 +253,7 @@ select {
 }
 
 .status-cell {
+  min-width: 92px;
   transition: background-color 0.2s ease, color 0.2s ease;
   font-weight: 600;
   padding: 6px;
@@ -263,28 +280,112 @@ select {
   outline-offset: 2px;
 }
 
-.owner-select {
-  width: 100%;
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
+.owner-picker {
+  position: relative;
   font-size: 0.85rem;
   font-weight: 500;
-  background: #fff;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23555' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.65rem center;
-  background-size: 0;
-  padding-right: 1.8rem;
-  transition: background-size 0.15s ease;
 }
 
-.owner-select:hover,
-.owner-select:focus-visible {
-  background-size: 0.7rem;
+.owner-picker summary {
+  padding: 6px 4px;
+  cursor: pointer;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.owner-picker.is-empty summary {
+  min-height: 32px;
+  list-style: none;
+}
+
+.owner-picker.is-empty summary::-webkit-details-marker {
+  display: none;
+}
+
+.owner-options {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 110;
+  min-width: 140px;
+  padding: 6px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+}
+
+.owner-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.owner-options label:hover {
+  background: #eef2ff;
+}
+
+.row-drag {
+  position: absolute;
+  top: 8px;
+  left: -26px;
+  z-index: 2;
+  padding: 4px;
+  width: 26px;
+  height: 28px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 1.25rem;
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.requirement-row:hover .row-drag,
+.row-drag:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.row-drag:active {
+  cursor: grabbing;
+}
+
+.requirement-row.drag-placeholder {
+  visibility: hidden;
+}
+
+.sorting-rows,
+.sorting-rows * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.row-drag-preview {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  background: var(--card);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+  outline: 2px solid rgba(37, 99, 235, 0.5);
+}
+
+.row-drag-preview table {
+  display: table;
+  table-layout: fixed;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.row-drag-preview .row-drag {
+  opacity: 1;
 }
 
 .cell-indicator {
@@ -329,6 +430,10 @@ select {
 
   table {
     display: block;
+    border: 0;
     overflow-x: auto;
+    padding-left: 28px;
+    margin-left: -28px;
+    width: calc(100% + 28px);
   }
 }

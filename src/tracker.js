@@ -17,6 +17,23 @@ export class RequirementTracker {
     this.highlightedRows = [];
     this.highlightedHeaders = [];
     this.indicator = document.getElementById("cellIndicator");
+    this.nameHeights = new Map();
+    this.nameObserver = new ResizeObserver((entries) => {
+      entries.forEach(({ target, contentRect }) => {
+        if (target.dataset.width && target.clientHeight !== Number(target.dataset.autoHeight)) {
+          this.nameHeights.set(target.dataset.requirementId, target.clientHeight);
+        }
+        if (target.dataset.width !== String(contentRect.width)) {
+          target.dataset.width = String(contentRect.width);
+          this.resizeName(target);
+        }
+      });
+    });
+    document.addEventListener("click", (event) => {
+      this.container.querySelectorAll(".owner-picker[open]").forEach((picker) => {
+        if (!picker.contains(event.target)) picker.open = false;
+      });
+    });
     this.container.addEventListener("mouseover", (event) =>
       this.handleCellHover(event)
     );
@@ -92,6 +109,7 @@ export class RequirementTracker {
 
   renderTable() {
     this.clearHighlight();
+    this.nameObserver.disconnect();
     const workspace = this.getActiveWorkspace();
     const requirements = workspace?.requirements || [];
 
@@ -142,12 +160,167 @@ export class RequirementTracker {
     }
 
     this.container.appendChild(tableFragment);
+    this.container.querySelectorAll(".name-cell textarea").forEach((textarea) => {
+      this.resizeName(textarea);
+      this.nameObserver.observe(textarea);
+    });
+  }
+
+  resizeName(textarea) {
+    const manualHeight = this.nameHeights.get(textarea.dataset.requirementId);
+    if (manualHeight) {
+      textarea.style.height = `${manualHeight}px`;
+      return;
+    }
+    textarea.style.height = "auto";
+    textarea.style.height = `${textarea.scrollHeight}px`;
+    textarea.dataset.autoHeight = String(textarea.clientHeight);
+  }
+
+  moveRequirement(sourceId, targetId, after = false) {
+    const requirements = this.getActiveWorkspace().requirements;
+    const from = requirements.findIndex((item) => item.id === sourceId);
+    if (from < 0 || sourceId === targetId) return;
+    if (!requirements.some((item) => item.id === targetId)) return;
+    const [item] = requirements.splice(from, 1);
+    const to = requirements.findIndex((row) => row.id === targetId);
+    requirements.splice(to + (after ? 1 : 0), 0, item);
+    this.persist();
+    this.renderTable();
+    const movedRow = Array.from(this.container.querySelectorAll(".requirement-row"))
+      .find((row) => row.dataset.requirementId === sourceId);
+    movedRow?.querySelector(".row-drag")?.focus({ preventScroll: true });
+  }
+
+  startRowDrag(event, row) {
+    if (event.button !== 0 || this.rowDrag) return;
+    event.preventDefault();
+    this.clearHighlight();
+    this.container.querySelectorAll(".owner-picker[open]").forEach((picker) => {
+      picker.open = false;
+    });
+    const body = row.parentElement;
+    const originalRows = Array.from(body.children);
+    const rect = row.getBoundingClientRect();
+    const preview = document.createElement("div");
+    preview.className = "row-drag-preview";
+    preview.setAttribute("aria-hidden", "true");
+    preview.inert = true;
+    preview.style.width = `${rect.width}px`;
+    preview.style.left = `${rect.left}px`;
+    preview.style.top = `${rect.top}px`;
+    const table = document.createElement("table");
+    const previewBody = document.createElement("tbody");
+    const clone = row.cloneNode(true);
+    clone.classList.remove("row-highlight");
+    Array.from(row.cells).forEach((cell, index) => {
+      const width = `${cell.getBoundingClientRect().width}px`;
+      clone.cells[index].style.width = width;
+      clone.cells[index].style.minWidth = width;
+    });
+    const controls = row.querySelectorAll("textarea, select, input");
+    clone.querySelectorAll("textarea, select, input").forEach((control, index) => {
+      control.value = controls[index].value;
+      if (control.type === "checkbox") control.checked = controls[index].checked;
+    });
+    previewBody.appendChild(clone);
+    table.appendChild(previewBody);
+    preview.appendChild(table);
+    document.body.appendChild(preview);
+    row.classList.add("drag-placeholder");
+    document.body.classList.add("sorting-rows");
+    this.rowDrag = { row, preview };
+    const offsetY = event.clientY - rect.top;
+    let pointerY = event.clientY;
+    let frame;
+
+    const update = () => {
+      preview.style.top = `${pointerY - offsetY}px`;
+      const center = pointerY - offsetY + rect.height / 2;
+      const siblings = Array.from(body.children).filter((sibling) => sibling !== row);
+      // offsetTop 不受让位动画的 transform 影响，避免在边界来回换位。
+      const bodyTop = row.offsetParent.getBoundingClientRect().top;
+      const next = siblings.find((sibling) =>
+        center < bodyTop + sibling.offsetTop + sibling.offsetHeight / 2
+      ) || null;
+      if (row.nextElementSibling === next) return;
+      const oldTops = new Map(siblings.map((sibling) => [sibling, sibling.offsetTop]));
+      body.insertBefore(row, next);
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        siblings.forEach((sibling) => {
+          const delta = oldTops.get(sibling) - sibling.offsetTop;
+          if (!delta) return;
+          sibling.getAnimations().forEach((animation) => animation.cancel());
+          sibling.animate([
+            { transform: `translateY(${delta}px)` },
+            { transform: "translateY(0)" },
+          ], { duration: 160, easing: "ease-out" });
+        });
+      }
+    };
+    const move = (moveEvent) => {
+      if (moveEvent.pointerId !== event.pointerId) return;
+      pointerY = moveEvent.clientY;
+      update();
+    };
+    const scroll = () => {
+      const edge = 60;
+      const speed = pointerY < edge ? -12 : pointerY > window.innerHeight - edge ? 12 : 0;
+      if (speed) {
+        window.scrollBy(0, speed);
+        update();
+      }
+      frame = requestAnimationFrame(scroll);
+    };
+    const finish = (cancelled) => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", cancel);
+      window.removeEventListener("keydown", keydown);
+      if (this.container.hasPointerCapture(event.pointerId)) {
+        this.container.releasePointerCapture(event.pointerId);
+      }
+      preview.remove();
+      row.classList.remove("drag-placeholder");
+      document.body.classList.remove("sorting-rows");
+      this.rowDrag = null;
+      const orderedRows = cancelled ? originalRows : Array.from(body.children);
+      const changed = orderedRows.some((item, index) => item !== originalRows[index]);
+      if (cancelled) body.append(...originalRows);
+      if (changed) {
+        const workspace = this.getActiveWorkspace();
+        const byId = new Map(workspace.requirements.map((item) => [item.id, item]));
+        workspace.requirements = orderedRows.map((item) => byId.get(item.dataset.requirementId));
+        this.persist();
+      }
+      this.renderTable();
+    };
+    const up = (upEvent) => {
+      if (upEvent.pointerId === event.pointerId) finish(false);
+    };
+    const cancel = () => finish(true);
+    const keydown = (keyEvent) => {
+      if (keyEvent.key === "Escape") {
+        keyEvent.preventDefault();
+        cancel();
+      }
+    };
+    this.container.setPointerCapture(event.pointerId);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", cancel);
+    window.addEventListener("keydown", keydown);
+    frame = requestAnimationFrame(scroll);
   }
 
   renderRow(item, rowIndex) {
     const tr = document.createElement("tr");
     tr.className = "requirement-row";
     tr.dataset.rowId = String(rowIndex);
+    tr.dataset.requirementId = item.id;
 
     const rowLabel = item.name?.trim()
       ? item.name.trim()
@@ -159,11 +332,33 @@ export class RequirementTracker {
     nameTd.dataset.rowLabel = rowLabel;
     nameTd.dataset.colKey = "name";
     nameTd.dataset.colLabel = "需求名称";
+    const dragHandle = document.createElement("button");
+    dragHandle.type = "button";
+    dragHandle.className = "row-drag";
+    dragHandle.textContent = "⠿";
+    dragHandle.title = "拖动排序，也可聚焦后按上下方向键移动";
+    dragHandle.setAttribute("aria-label", `移动需求：${rowLabel}`);
+    dragHandle.addEventListener("pointerdown", (event) => this.startRowDrag(event, tr));
+    dragHandle.addEventListener("keydown", (event) => {
+      if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+      event.preventDefault();
+      const after = event.key === "ArrowDown";
+      const target = this.getActiveWorkspace().requirements[rowIndex + (after ? 1 : -1)];
+      if (target) this.moveRequirement(item.id, target.id, after);
+    });
+    nameTd.appendChild(dragHandle);
     const textarea = document.createElement("textarea");
+    textarea.dataset.requirementId = item.id;
+    textarea.rows = 2;
+    textarea.setAttribute("aria-label", "需求名称");
     textarea.placeholder = "请输入需求名称，可换行";
     textarea.value = item.name;
     textarea.addEventListener("input", (event) => {
       item.name = event.target.value;
+      this.resizeName(textarea);
+      tr.querySelectorAll("td").forEach((cell) => {
+        cell.dataset.rowLabel = item.name.trim() || `第${rowIndex + 1}条需求`;
+      });
       this.persist();
     });
     nameTd.appendChild(textarea);
@@ -214,22 +409,7 @@ export class RequirementTracker {
         });
         statusWrapper.appendChild(statusSelect);
 
-        const ownerSelect = document.createElement("select");
-        ownerSelect.className = "owner-select";
-        OWNER_OPTIONS.forEach((owner) => {
-          const opt = document.createElement("option");
-          opt.value = owner;
-          opt.textContent = owner || "";
-          if (statusData.owner === owner) {
-            opt.selected = true;
-          }
-          ownerSelect.appendChild(opt);
-        });
-        ownerSelect.addEventListener("change", (event) => {
-          statusData.owner = event.target.value;
-          this.persist();
-        });
-        statusWrapper.appendChild(ownerSelect);
+        statusWrapper.appendChild(this.renderOwnerPicker(statusData, td.dataset.colLabel));
 
         this.paintCell(td, phase.key, statusSelect.value, platform.key, item.statuses);
         td.appendChild(statusWrapper);
@@ -240,7 +420,46 @@ export class RequirementTracker {
     return tr;
   }
 
+  renderOwnerPicker(statusData, label) {
+    const picker = document.createElement("details");
+    picker.className = "owner-picker";
+    const summary = document.createElement("summary");
+    summary.setAttribute("aria-label", `${label}人员，可多选`);
+    const updateSummary = () => {
+      summary.textContent = statusData.owner.join("、");
+      picker.classList.toggle("is-empty", statusData.owner.length === 0);
+    };
+    updateSummary();
+    picker.appendChild(summary);
+    const options = document.createElement("div");
+    options.className = "owner-options";
+    [...new Set([...OWNER_OPTIONS.filter(Boolean), ...statusData.owner])].forEach((owner) => {
+      const option = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = statusData.owner.includes(owner);
+      checkbox.addEventListener("change", () => {
+        statusData.owner = checkbox.checked
+          ? [...statusData.owner, owner]
+          : statusData.owner.filter((value) => value !== owner);
+        updateSummary();
+        this.persist();
+      });
+      option.append(checkbox, document.createTextNode(owner));
+      options.appendChild(option);
+    });
+    picker.appendChild(options);
+    picker.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        picker.open = false;
+        summary.focus();
+      }
+    });
+    return picker;
+  }
+
   handleCellHover(event) {
+    if (this.rowDrag) return;
     const cell = event.target.closest("td, th");
     if (!cell || !this.container.contains(cell)) return;
     if (!cell.dataset.rowId && !cell.dataset.colKey) return;

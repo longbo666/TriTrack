@@ -14,7 +14,7 @@ export function createStatusTemplate() {
     for (const platform of PLATFORMS) {
       template[phase.key][platform.key] = {
         value: phase.options[0],
-        owner: "",
+        owner: [],
       };
     }
   }
@@ -42,9 +42,11 @@ export function normalizeRequirement(raw = {}) {
           if (source.value) {
             normalized.statuses[phase.key][platform.key].value = source.value;
           }
-          if (typeof source.owner === "string") {
-            normalized.statuses[phase.key][platform.key].owner = source.owner;
-          }
+          const owners = Array.isArray(source.owner) ? source.owner : [source.owner];
+          normalized.statuses[phase.key][platform.key].owner = [...new Set(
+            owners.filter((owner) => typeof owner === "string" && owner.trim())
+              .map((owner) => owner.trim())
+          )];
         }
       }
     }

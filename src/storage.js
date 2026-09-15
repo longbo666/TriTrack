@@ -28,12 +28,21 @@ export async function loadState() {
   }
 }
 
-export async function saveState(state) {
-  await fetch("/api/state", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(state),
+let pendingSave = Promise.resolve();
+
+export function saveState(state) {
+  const body = JSON.stringify(state);
+  pendingSave = pendingSave.catch(() => {}).then(async () => {
+    const response = await fetch("/api/state", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+    if (!response.ok) {
+      throw new Error(`保存失败：${response.status}`);
+    }
   });
+  return pendingSave;
 }
 
 export function exportState(state) {
