@@ -1,4 +1,6 @@
 import { PHASES, PLATFORMS, STATUS_COLORS, OWNER_OPTIONS } from "./constants.js";
+import { APP_OPTIONS } from "../shared/schema.js";
+import { groupRequirementsByApp, reorderRequirements } from "../shared/state.js";
 import {
   createEmptyRequirement,
   createSampleRequirements,
@@ -18,6 +20,16 @@ export class RequirementTracker {
     this.highlightedHeaders = [];
     this.indicator = document.getElementById("cellIndicator");
     this.nameHeights = new Map();
+    this.viewSettings = { groupByApp: false, showShortNames: false };
+    try {
+      const saved = JSON.parse(localStorage.getItem("tritrack-view-settings"));
+      this.viewSettings = {
+        groupByApp: saved?.groupByApp === true,
+        showShortNames: saved?.showShortNames === true,
+      };
+    } catch (error) {
+      console.warn("读取显示偏好失败", error);
+    }
     this.nameObserver = new ResizeObserver((entries) => {
       entries.forEach(({ target, contentRect }) => {
         if (target.dataset.width && target.clientHeight !== Number(target.dataset.autoHeight)) {
@@ -88,6 +100,43 @@ export class RequirementTracker {
   render() {
     if (!this.state) return;
     this.renderWorkspaceHeader();
+    document.getElementById("groupByApp").value = this.viewSettings.groupByApp ? "app" : "none";
+    document.getElementById("nameDisplay").value = this.viewSettings.showShortNames ? "short" : "full";
+    this.renderTable();
+  }
+
+  setViewSettings(settings) {
+    Object.assign(this.viewSettings, settings);
+    try {
+      localStorage.setItem("tritrack-view-settings", JSON.stringify(this.viewSettings));
+    } catch (error) {
+      console.warn("保存显示偏好失败", error);
+    }
+    this.render();
+  }
+
+  getRequirementName(item) {
+    return this.viewSettings.showShortNames && item.shortName.trim()
+      ? item.shortName
+      : item.name;
+  }
+
+  editNames(item) {
+    this.editingRequirementId = item.id;
+    document.getElementById("requirementFullName").value = item.name;
+    document.getElementById("requirementShortName").value = item.shortName;
+    document.getElementById("nameEditor").showModal();
+  }
+
+  saveNames() {
+    const item = this.getActiveWorkspace().requirements.find((requirement) =>
+      requirement.id === this.editingRequirementId
+    );
+    if (!item) return;
+    item.name = document.getElementById("requirementFullName").value;
+    item.shortName = document.getElementById("requirementShortName").value;
+    this.persist();
+    document.getElementById("nameEditor").close();
     this.renderTable();
   }
 
@@ -124,6 +173,7 @@ export class RequirementTracker {
     this.columnHeaders = new Map();
     const nameHeader = phaseRow.querySelector("th");
     if (nameHeader) {
+      nameHeader.textContent = this.viewSettings.showShortNames ? "需求简称" : "需求名称";
       nameHeader.dataset.colKey = "name";
       this.columnHeaders.set("name", nameHeader);
     }
@@ -153,6 +203,26 @@ export class RequirementTracker {
       emptyCell.textContent = "暂无需求，点击上方“新增需求”开始";
       emptyRow.appendChild(emptyCell);
       body.appendChild(emptyRow);
+    } else if (this.viewSettings.groupByApp) {
+      const table = tableFragment.querySelector("table");
+      body.remove();
+      groupRequirementsByApp(requirements).forEach((group) => {
+        const groupBody = document.createElement("tbody");
+        groupBody.className = "requirement-group";
+        groupBody.dataset.app = group.app;
+        const headingRow = document.createElement("tr");
+        const heading = document.createElement("th");
+        heading.colSpan = PLATFORMS.length * PHASES.length + 1;
+        heading.scope = "rowgroup";
+        heading.className = "app-group-title";
+        heading.textContent = `${group.app || "未分类"} · ${group.requirements.length} 项`;
+        headingRow.appendChild(heading);
+        groupBody.appendChild(headingRow);
+        group.requirements.forEach((item) => {
+          groupBody.appendChild(this.renderRow(item, requirements.indexOf(item)));
+        });
+        table.appendChild(groupBody);
+      });
     } else {
       requirements.forEach((item, index) =>
         body.appendChild(this.renderRow(item, index))
@@ -178,13 +248,18 @@ export class RequirementTracker {
   }
 
   moveRequirement(sourceId, targetId, after = false) {
-    const requirements = this.getActiveWorkspace().requirements;
+    const workspace = this.getActiveWorkspace();
+    const source = workspace.requirements.find((item) => item.id === sourceId);
+    const requirements = workspace.requirements.filter((item) =>
+      !this.viewSettings.groupByApp || item.app === source?.app
+    );
     const from = requirements.findIndex((item) => item.id === sourceId);
     if (from < 0 || sourceId === targetId) return;
     if (!requirements.some((item) => item.id === targetId)) return;
     const [item] = requirements.splice(from, 1);
     const to = requirements.findIndex((row) => row.id === targetId);
     requirements.splice(to + (after ? 1 : 0), 0, item);
+    workspace.requirements = reorderRequirements(workspace.requirements, requirements.map((row) => row.id));
     this.persist();
     this.renderTable();
     const movedRow = Array.from(this.container.querySelectorAll(".requirement-row"))
@@ -200,7 +275,7 @@ export class RequirementTracker {
       picker.open = false;
     });
     const body = row.parentElement;
-    const originalRows = Array.from(body.children);
+    const originalRows = Array.from(body.children).filter((item) => item.classList.contains("requirement-row"));
     const rect = row.getBoundingClientRect();
     const preview = document.createElement("div");
     preview.className = "row-drag-preview";
@@ -235,14 +310,30 @@ export class RequirementTracker {
     let frame;
 
     const update = () => {
-      preview.style.top = `${pointerY - offsetY}px`;
-      const center = pointerY - offsetY + rect.height / 2;
-      const siblings = Array.from(body.children).filter((sibling) => sibling !== row);
+      let top = pointerY - offsetY;
+      let groupTop;
+      let groupBottom;
+      if (this.viewSettings.groupByApp) {
+        const groupRect = body.getBoundingClientRect();
+        const headingHeight = body.querySelector(".app-group-title").offsetHeight;
+        groupTop = groupRect.top + headingHeight;
+        groupBottom = groupRect.bottom - rect.height;
+        top = Math.max(groupTop, Math.min(top, groupBottom));
+      }
+      preview.style.top = `${top}px`;
+      const center = top + rect.height / 2;
+      const siblings = Array.from(body.children).filter((sibling) =>
+        sibling !== row && sibling.classList.contains("requirement-row")
+      );
       // offsetTop 不受让位动画的 transform 影响，避免在边界来回换位。
       const bodyTop = row.offsetParent.getBoundingClientRect().top;
-      const next = siblings.find((sibling) =>
+      let next = siblings.find((sibling) =>
         center < bodyTop + sibling.offsetTop + sibling.offsetHeight / 2
       ) || null;
+      if (this.viewSettings.groupByApp) {
+        if (top <= groupTop + 1) next = siblings[0] || null;
+        else if (top >= groupBottom - 1) next = null;
+      }
       if (row.nextElementSibling === next) return;
       const oldTops = new Map(siblings.map((sibling) => [sibling, sibling.offsetTop]));
       body.insertBefore(row, next);
@@ -286,13 +377,14 @@ export class RequirementTracker {
       row.classList.remove("drag-placeholder");
       document.body.classList.remove("sorting-rows");
       this.rowDrag = null;
-      const orderedRows = cancelled ? originalRows : Array.from(body.children);
+      const orderedRows = cancelled ? originalRows : Array.from(body.children)
+        .filter((item) => item.classList.contains("requirement-row"));
       const changed = orderedRows.some((item, index) => item !== originalRows[index]);
       if (cancelled) body.append(...originalRows);
       if (changed) {
         const workspace = this.getActiveWorkspace();
-        const byId = new Map(workspace.requirements.map((item) => [item.id, item]));
-        workspace.requirements = orderedRows.map((item) => byId.get(item.dataset.requirementId));
+        workspace.requirements = reorderRequirements(workspace.requirements,
+          orderedRows.map((item) => item.dataset.requirementId));
         this.persist();
       }
       this.renderTable();
@@ -322,8 +414,8 @@ export class RequirementTracker {
     tr.dataset.rowId = String(rowIndex);
     tr.dataset.requirementId = item.id;
 
-    const rowLabel = item.name?.trim()
-      ? item.name.trim()
+    const rowLabel = this.getRequirementName(item)?.trim()
+      ? this.getRequirementName(item).trim()
       : `第${rowIndex + 1}条需求`;
 
     const nameTd = document.createElement("td");
@@ -331,7 +423,7 @@ export class RequirementTracker {
     nameTd.dataset.rowId = String(rowIndex);
     nameTd.dataset.rowLabel = rowLabel;
     nameTd.dataset.colKey = "name";
-    nameTd.dataset.colLabel = "需求名称";
+    nameTd.dataset.colLabel = this.viewSettings.showShortNames ? "需求简称" : "需求名称";
     const dragHandle = document.createElement("button");
     dragHandle.type = "button";
     dragHandle.className = "row-drag";
@@ -343,25 +435,62 @@ export class RequirementTracker {
       if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
       event.preventDefault();
       const after = event.key === "ArrowDown";
-      const target = this.getActiveWorkspace().requirements[rowIndex + (after ? 1 : -1)];
+      const requirements = this.getActiveWorkspace().requirements.filter((requirement) =>
+        !this.viewSettings.groupByApp || requirement.app === item.app
+      );
+      const index = requirements.findIndex((requirement) => requirement.id === item.id);
+      const target = requirements[index + (after ? 1 : -1)];
       if (target) this.moveRequirement(item.id, target.id, after);
     });
     nameTd.appendChild(dragHandle);
     const textarea = document.createElement("textarea");
     textarea.dataset.requirementId = item.id;
     textarea.rows = 2;
-    textarea.setAttribute("aria-label", "需求名称");
-    textarea.placeholder = "请输入需求名称，可换行";
-    textarea.value = item.name;
+    textarea.setAttribute("aria-label", this.viewSettings.showShortNames ? "需求简称" : "需求名称");
+    textarea.placeholder = this.viewSettings.showShortNames ? "请输入简称" : "请输入需求名称，可换行";
+    textarea.title = this.viewSettings.showShortNames ? "编辑简称；留空显示完整名称" : "编辑完整需求名称";
+    textarea.value = this.getRequirementName(item);
     textarea.addEventListener("input", (event) => {
-      item.name = event.target.value;
+      if (this.viewSettings.showShortNames) item.shortName = event.target.value;
+      else item.name = event.target.value;
       this.resizeName(textarea);
       tr.querySelectorAll("td").forEach((cell) => {
-        cell.dataset.rowLabel = item.name.trim() || `第${rowIndex + 1}条需求`;
+        cell.dataset.rowLabel = this.getRequirementName(item).trim() || `第${rowIndex + 1}条需求`;
       });
       this.persist();
     });
+    textarea.addEventListener("blur", () => {
+      textarea.value = this.getRequirementName(item);
+      this.resizeName(textarea);
+    });
     nameTd.appendChild(textarea);
+
+    const metadata = document.createElement("div");
+    metadata.className = "requirement-meta";
+    const appSelect = document.createElement("select");
+    appSelect.className = "app-select";
+    appSelect.setAttribute("aria-label", "所属 App");
+    ["", ...APP_OPTIONS].forEach((app) => {
+      const option = document.createElement("option");
+      option.value = app;
+      option.textContent = app || "未分类";
+      option.selected = item.app === app;
+      appSelect.appendChild(option);
+    });
+    appSelect.addEventListener("change", () => {
+      item.app = appSelect.value;
+      this.persist();
+      this.renderTable();
+    });
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "edit-names ghost";
+    editButton.textContent = "✎";
+    editButton.title = "编辑名称与简称";
+    editButton.setAttribute("aria-label", "编辑名称与简称");
+    editButton.addEventListener("click", () => this.editNames(item));
+    metadata.append(appSelect, editButton);
+    nameTd.appendChild(metadata);
 
     const deleteBtn = document.createElement("button");
     deleteBtn.type = "button";

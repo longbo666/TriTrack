@@ -26,6 +26,21 @@
         </div>
       </div>
 
+      <div class="view-controls">
+        <label>分组
+          <select id="groupByApp">
+            <option value="none">不分组</option>
+            <option value="app">按 App 分组</option>
+          </select>
+        </label>
+        <label>名称显示
+          <select id="nameDisplay">
+            <option value="full">完整名称</option>
+            <option value="short">简称</option>
+          </select>
+        </label>
+      </div>
+
       <div class="table-wrapper" id="tableContainer"></div>
 
       <div class="table-footer">
@@ -34,6 +49,21 @@
     </div>
 
     <div id="cellIndicator" class="cell-indicator" hidden></div>
+
+    <dialog id="nameEditor" aria-labelledby="nameEditorTitle">
+      <form id="nameEditorForm">
+        <h2 id="nameEditorTitle">编辑名称与简称</h2>
+        <label for="requirementFullName">完整名称</label>
+        <textarea id="requirementFullName" rows="4"></textarea>
+        <label for="requirementShortName">简称</label>
+        <input id="requirementShortName" type="text" />
+        <p class="field-hint">简称由你录入；留空时仍显示完整名称。</p>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" id="cancelNameEditor">取消</button>
+          <button type="submit">保存</button>
+        </div>
+      </form>
+    </dialog>
 
     <template id="tableTemplate">
       <table>

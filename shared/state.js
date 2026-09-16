@@ -1,4 +1,4 @@
-import { PHASES, PLATFORMS } from "./schema.js";
+import { APP_OPTIONS, PHASES, PLATFORMS } from "./schema.js";
 
 export function generateId() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
@@ -26,6 +26,8 @@ export function normalizeRequirement(raw = {}) {
   const normalized = {
     id: raw.id || generateId(),
     name: raw.name || "",
+    shortName: typeof raw.shortName === "string" ? raw.shortName : "",
+    app: APP_OPTIONS.includes(raw.app) ? raw.app : "",
     statuses: template,
   };
 
@@ -57,6 +59,26 @@ export function normalizeRequirement(raw = {}) {
 
 export function createEmptyRequirement() {
   return normalizeRequirement({});
+}
+
+export function groupRequirementsByApp(requirements) {
+  return [...APP_OPTIONS, ""].map((app) => ({
+    app,
+    requirements: requirements.filter((item) => item.app === app),
+  })).filter((group) => group.requirements.length > 0);
+}
+
+// 只替换参与排序的需求所在位置，其余 App 的需求保留原位。
+export function reorderRequirements(requirements, orderedIds) {
+  const byId = new Map(requirements.map((item) => [item.id, item]));
+  const selected = new Set(orderedIds);
+  if (selected.size !== orderedIds.length || orderedIds.some((id) => !byId.has(id))) {
+    throw new Error("排序包含无效或重复的需求");
+  }
+  let index = 0;
+  return requirements.map((item) => selected.has(item.id)
+    ? byId.get(orderedIds[index++])
+    : item);
 }
 
 export function createWorkspace(name, requirements = []) {

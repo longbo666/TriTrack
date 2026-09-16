@@ -1,3 +1,13 @@
+export const APP_OPTIONS = [
+  "深圳个人 App",
+  "海丰个人 App",
+  "深圳企业 App",
+  "先机App",
+  "有数App",
+  "收钱宝App",
+  "智小窝 App",
+];
+
 export const PLATFORMS = [
   { key: "android", label: "安卓" },
   { key: "ios", label: "iOS" },

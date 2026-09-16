@@ -5,6 +5,20 @@ async function bootstrap() {
   const tracker = new RequirementTracker(container);
   await tracker.init();
 
+  document.getElementById("groupByApp").addEventListener("change", (event) =>
+    tracker.setViewSettings({ groupByApp: event.target.value === "app" })
+  );
+  document.getElementById("nameDisplay").addEventListener("change", (event) =>
+    tracker.setViewSettings({ showShortNames: event.target.value === "short" })
+  );
+  document.getElementById("nameEditorForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    tracker.saveNames();
+  });
+  document.getElementById("cancelNameEditor").addEventListener("click", () =>
+    document.getElementById("nameEditor").close()
+  );
+
   document
     .getElementById("workspaceSelect")
     .addEventListener("change", (event) =>

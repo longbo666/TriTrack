@@ -93,6 +93,112 @@ h1 {
   align-items: center;
 }
 
+.view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 12px 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.view-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-controls select {
+  width: auto;
+}
+
+.requirement-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.app-select {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  font-size: 0.8rem;
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+}
+
+.app-select:hover,
+.app-select:focus-visible {
+  border-color: var(--border);
+}
+
+.edit-names {
+  padding: 2px 6px;
+  color: var(--muted);
+}
+
+.app-group-title {
+  padding: 9px 12px;
+  background: #e8edf7;
+  color: #334155;
+  text-align: left;
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+#nameEditor {
+  width: min(480px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  background: var(--card);
+  color: var(--text);
+}
+
+#nameEditor::backdrop {
+  background: rgba(15, 23, 42, 0.4);
+}
+
+#nameEditor h2 {
+  margin: 0 0 20px;
+  font-size: 1.1rem;
+}
+
+#nameEditor label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+#nameEditor textarea,
+#nameEditor input {
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 12px;
+  background: var(--card);
+  color: var(--text);
+}
+
+#nameEditor textarea {
+  resize: vertical;
+}
+
+.field-hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 0 0 20px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 button {
   border: none;
   border-radius: 8px;
