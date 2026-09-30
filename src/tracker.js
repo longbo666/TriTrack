@@ -179,6 +179,14 @@ export class RequirementTracker {
     }
 
     PHASES.forEach((phase) => {
+      if (phase.key === "testing") {
+        const ownerHeader = document.createElement("th");
+        ownerHeader.textContent = "迭代负责人";
+        ownerHeader.rowSpan = 2;
+        ownerHeader.dataset.colKey = "iterationOwner";
+        this.columnHeaders.set("iterationOwner", ownerHeader);
+        phaseRow.appendChild(ownerHeader);
+      }
       const phaseTh = document.createElement("th");
       phaseTh.textContent = phase.label;
       phaseTh.colSpan = PLATFORMS.length;
@@ -198,7 +206,7 @@ export class RequirementTracker {
     if (requirements.length === 0) {
       const emptyRow = document.createElement("tr");
       const emptyCell = document.createElement("td");
-      emptyCell.colSpan = PLATFORMS.length * PHASES.length + 1;
+      emptyCell.colSpan = PLATFORMS.length * PHASES.length + 2;
       emptyCell.className = "empty-tip";
       emptyCell.textContent = "暂无需求，点击上方“新增需求”开始";
       emptyRow.appendChild(emptyCell);
@@ -212,7 +220,7 @@ export class RequirementTracker {
         groupBody.dataset.app = group.app;
         const headingRow = document.createElement("tr");
         const heading = document.createElement("th");
-        heading.colSpan = PLATFORMS.length * PHASES.length + 1;
+        heading.colSpan = PLATFORMS.length * PHASES.length + 2;
         heading.scope = "rowgroup";
         heading.className = "app-group-title";
         heading.textContent = `${group.app || "未分类"} · ${group.requirements.length} 项`;
@@ -505,6 +513,29 @@ export class RequirementTracker {
     tr.appendChild(nameTd);
 
     for (const phase of PHASES) {
+      if (phase.key === "testing") {
+        const ownerCell = document.createElement("td");
+        ownerCell.className = "iteration-owner-cell";
+        ownerCell.dataset.rowId = String(rowIndex);
+        ownerCell.dataset.rowLabel = rowLabel;
+        ownerCell.dataset.colKey = "iterationOwner";
+        ownerCell.dataset.colLabel = "迭代负责人";
+        const ownerSelect = document.createElement("select");
+        ownerSelect.setAttribute("aria-label", "迭代负责人");
+        [...new Set([...OWNER_OPTIONS, item.iterationOwner])].forEach((owner) => {
+          const option = document.createElement("option");
+          option.value = owner;
+          option.textContent = owner;
+          option.selected = item.iterationOwner === owner;
+          ownerSelect.appendChild(option);
+        });
+        ownerSelect.addEventListener("change", () => {
+          item.iterationOwner = ownerSelect.value;
+          this.persist();
+        });
+        ownerCell.appendChild(ownerSelect);
+        tr.appendChild(ownerCell);
+      }
       for (const platform of PLATFORMS) {
         const td = document.createElement("td");
         td.className = "status-cell";

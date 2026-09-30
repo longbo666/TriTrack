@@ -17,6 +17,7 @@ test("旧需求补齐 App 和简称，保留原名称及人员", () => {
   });
   assert.equal(item.app, "");
   assert.equal(item.shortName, "");
+  assert.equal(item.iterationOwner, "");
   assert.equal(item.name, "原始完整名称");
   assert.deepEqual(item.statuses.development.android.owner, ["龙波"]);
 });
@@ -60,7 +61,7 @@ test("组内重排保留其他 App 的位置和全部字段", () => {
 test("规范化与导入导出保留 App、简称、多选人员及需求顺序", () => {
   const state = normalizeState({ activeWorkspaceId: "w", workspaces: [{
     id: "w", name: "测试空间", requirements: [{
-      id: "a", name: "完整名称", shortName: "简称", app: APP_OPTIONS[6],
+      id: "a", name: "完整名称", shortName: "简称", app: APP_OPTIONS[6], iterationOwner: "陈成",
       statuses: { development: { ios: { owner: ["龙波", "陈成"] } } },
     }, { id: "b", name: "没有简称" }],
   }] });
@@ -68,4 +69,16 @@ test("规范化与导入导出保留 App、简称、多选人员及需求顺序"
   const parsed = parseWorkspacePayload(JSON.stringify(exportWorkspacePayload(state.workspaces[0])));
   assert.deepEqual(parsed.workspace.requirements, state.workspaces[0].requirements);
   assert.deepEqual(parseWorkspacePayload(JSON.stringify(state)).state, state);
+});
+
+test("迭代负责人规范化及排序不丢失", () => {
+  assert.equal(normalizeRequirement({ iterationOwner: null }).iterationOwner, "");
+  assert.equal(normalizeRequirement({ iterationOwner: ["龙波"] }).iterationOwner, "");
+  const requirements = [
+    normalizeRequirement({ id: "a", iterationOwner: " 龙波 " }),
+    normalizeRequirement({ id: "b", iterationOwner: "陈成" }),
+  ];
+  assert.equal(requirements[0].iterationOwner, "龙波");
+  assert.deepEqual(reorderRequirements(requirements, ["b", "a"])
+    .map((item) => item.iterationOwner), ["陈成", "龙波"]);
 });

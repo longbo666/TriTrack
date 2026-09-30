@@ -28,6 +28,7 @@ export function normalizeRequirement(raw = {}) {
     name: raw.name || "",
     shortName: typeof raw.shortName === "string" ? raw.shortName : "",
     app: APP_OPTIONS.includes(raw.app) ? raw.app : "",
+    iterationOwner: typeof raw.iterationOwner === "string" ? raw.iterationOwner.trim() : "",
     statuses: template,
   };
 

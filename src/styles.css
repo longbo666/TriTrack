@@ -365,6 +365,26 @@ select {
   padding: 6px;
 }
 
+.iteration-owner-cell {
+  min-width: 100px;
+  text-align: center;
+}
+
+.iteration-owner-cell select {
+  min-height: 32px;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  appearance: none;
+  text-align: center;
+  cursor: pointer;
+}
+
+.iteration-owner-cell select:hover,
+.iteration-owner-cell select:focus-visible {
+  border-color: var(--border);
+}
+
 .status-wrapper {
   display: flex;
   flex-direction: column;
@@ -533,7 +553,9 @@ select {
   body {
     padding: 16px;
   }
+}
 
+@media (max-width: 1300px) {
   table {
     display: block;
     border: 0;
