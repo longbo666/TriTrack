@@ -1,6 +1,8 @@
 import { PHASES, PLATFORMS, STATUS_COLORS, OWNER_OPTIONS } from "./constants.js";
 import { APP_OPTIONS } from "../shared/schema.js";
 import { groupRequirementsByApp, reorderRequirements } from "../shared/state.js";
+import { renderWorkView } from "./work-views.js";
+import { renderTeamView } from "./team-view.js";
 import {
   createEmptyRequirement,
   createSampleRequirements,
@@ -15,6 +17,9 @@ export class RequirementTracker {
   constructor(container) {
     this.container = container;
     this.state = null;
+    this.workView = "table";
+    this.workViewOwner = null;
+    this.excludedTeamPeople = [];
     this.columnHeaders = new Map();
     this.highlightedRows = [];
     this.highlightedHeaders = [];
@@ -156,11 +161,42 @@ export class RequirementTracker {
 
   }
 
+  setWorkView(mode) {
+    if (!["table", "priority", "person", "team"].includes(mode)) return;
+    this.workView = mode;
+    this.renderTable();
+  }
+
   renderTable() {
     this.clearHighlight();
     this.nameObserver.disconnect();
     const workspace = this.getActiveWorkspace();
     const requirements = workspace?.requirements || [];
+
+    const isTable = this.workView === "table";
+    this.container.classList.toggle("work-view-container", !isTable);
+    for (const id of ["groupByApp", "nameDisplay"]) {
+      const control = document.getElementById(id);
+      if (control) control.closest("label").hidden = !isTable;
+    }
+    const footer = document.querySelector(".table-footer");
+    if (footer) footer.hidden = !isTable;
+    if (this.workView === "team") {
+      renderTeamView(this.container, workspace, this.excludedTeamPeople, (excluded) => {
+        this.excludedTeamPeople = excluded;
+        this.renderTable();
+      });
+      return;
+    }
+    if (!isTable) {
+      this.workViewOwner = renderWorkView(this.container, workspace, this.workView,
+        this.workViewOwner, (owner) => {
+          this.workViewOwner = owner;
+          this.renderTable();
+          document.getElementById("personSelect")?.focus();
+        });
+      return;
+    }
 
     this.container.innerHTML = "";
     const tableFragment = document
@@ -759,6 +795,7 @@ export class RequirementTracker {
     workspace.name = trimmed;
     this.persist();
     this.renderWorkspaceHeader();
+    if (this.workView !== "table") this.renderTable();
   }
 
   deleteWorkspace() {

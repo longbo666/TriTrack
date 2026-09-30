@@ -5,6 +5,10 @@ async function bootstrap() {
   const tracker = new RequirementTracker(container);
   await tracker.init();
 
+  document.getElementById("viewMode").addEventListener("change", (event) =>
+    tracker.setWorkView(event.target.value)
+  );
+
   document.getElementById("groupByApp").addEventListener("change", (event) =>
     tracker.setViewSettings({ groupByApp: event.target.value === "app" })
   );
