@@ -6,9 +6,42 @@ import {
   normalizeState,
   groupRequirementsByApp,
   reorderRequirements,
+  transferRequirement,
   exportWorkspacePayload,
   parseWorkspacePayload,
 } from "../shared/state.js";
+
+test("跨表移动保留整行和其他需求顺序，原状态可用于保存失败后重试", () => {
+  const state = normalizeState({ workspaces: [
+    { id: "a", requirements: [{ id: "first" }, { id: "move", name: "完整名称", shortName: "简称",
+      iterationOwner: "甲", app: APP_OPTIONS[0], statuses: {
+        development: { ios: { value: "开发中", owner: ["甲", "乙"] } },
+      } }, { id: "last" }] },
+    { id: "b", requirements: [{ id: "keep" }] },
+  ] });
+  const item = state.workspaces[0].requirements[1];
+  const next = transferRequirement(state, item, "b");
+  assert.equal(next.activeWorkspaceId, "a");
+  assert.deepEqual(next.workspaces[0].requirements.map((row) => row.id), ["first", "last"]);
+  assert.deepEqual(next.workspaces[1].requirements, [...state.workspaces[1].requirements, item]);
+  assert.equal(state.workspaces[0].requirements[1], item);
+  assert.equal(state.workspaces[1].requirements.length, 1);
+  assert.throws(() => transferRequirement(next, item, "b"));
+  assert.throws(() => transferRequirement(state, item, "a"));
+});
+
+test("移入含有相同标识的导入表后，两行可独立编辑", () => {
+  const state = normalizeState({ workspaces: [
+    { id: "a", requirements: [{ id: "same", name: "本期" }] },
+    { id: "b", requirements: [{ id: "same", name: "上期" }] },
+  ] });
+  const item = state.workspaces[0].requirements[0];
+  const next = transferRequirement(state, item, "b");
+  const [existing, moved] = next.workspaces[1].requirements;
+  assert.equal(existing, state.workspaces[1].requirements[0]);
+  assert.notEqual(moved.id, existing.id);
+  assert.deepEqual({ ...moved, id: item.id }, item);
+});
 
 test("旧需求补齐 App 和简称，保留原名称及人员", () => {
   const item = normalizeRequirement({

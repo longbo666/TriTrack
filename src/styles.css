@@ -148,7 +148,7 @@ h1 {
   font-size: 0.9rem;
 }
 
-#nameEditor {
+#nameEditor, #moveDialog {
   width: min(480px, calc(100vw - 32px));
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -157,16 +157,16 @@ h1 {
   color: var(--text);
 }
 
-#nameEditor::backdrop {
+#nameEditor::backdrop, #moveDialog::backdrop {
   background: rgba(15, 23, 42, 0.4);
 }
 
-#nameEditor h2 {
+#nameEditor h2, #moveDialog h2 {
   margin: 0 0 20px;
   font-size: 1.1rem;
 }
 
-#nameEditor label {
+#nameEditor label, #moveDialog label {
   display: block;
   margin-bottom: 6px;
 }
@@ -197,6 +197,16 @@ h1 {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+#moveName {
+  overflow-wrap: anywhere;
+  max-height: 25vh;
+  overflow: auto;
+}
+
+#moveError {
+  color: var(--danger);
 }
 
 button {

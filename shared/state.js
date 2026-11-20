@@ -91,6 +91,28 @@ export function createWorkspace(name, requirements = []) {
   };
 }
 
+export function transferRequirement(state, item, targetId) {
+  const source = state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId);
+  const target = state.workspaces.find((workspace) => workspace.id === targetId);
+  const index = source?.requirements.indexOf(item) ?? -1;
+  if (index < 0 || !target || source === target) {
+    throw new Error("请选择当前需求所在表以外的目标表");
+  }
+  // 同一份导出文件可能导入过多张表，保留目标表原有行的标识。
+  const moved = target.requirements.some((row) => row.id === item.id)
+    ? { ...item, id: generateId() } : item;
+  return {
+    ...state,
+    workspaces: state.workspaces.map((workspace) => {
+      if (workspace === source) {
+        return { ...source, requirements: source.requirements.filter((_, i) => i !== index) };
+      }
+      if (workspace === target) return { ...target, requirements: [...target.requirements, moved] };
+      return workspace;
+    }),
+  };
+}
+
 export function createSampleRequirements() {
   const samples = [
     {

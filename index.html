@@ -76,6 +76,20 @@
       </form>
     </dialog>
 
+    <dialog id="moveDialog" aria-labelledby="moveTitle">
+      <form id="moveForm">
+        <h2 id="moveTitle">移动需求</h2>
+        <p id="moveName"></p>
+        <label for="moveTarget">目标需求表</label>
+        <select id="moveTarget" required></select>
+        <p id="moveError" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" id="cancelMove">取消</button>
+          <button type="submit" id="confirmMove">确认移动</button>
+        </div>
+      </form>
+    </dialog>
+
     <template id="tableTemplate">
       <table>
         <thead>

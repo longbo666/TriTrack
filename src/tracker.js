@@ -1,6 +1,6 @@
 import { PHASES, PLATFORMS, STATUS_COLORS, OWNER_OPTIONS } from "./constants.js";
 import { APP_OPTIONS } from "../shared/schema.js";
-import { groupRequirementsByApp, reorderRequirements } from "../shared/state.js";
+import { groupRequirementsByApp, reorderRequirements, transferRequirement } from "../shared/state.js";
 import { renderWorkView } from "./work-views.js";
 import { renderTeamView } from "./team-view.js";
 import {
@@ -534,6 +534,14 @@ export class RequirementTracker {
     editButton.setAttribute("aria-label", "编辑名称与简称");
     editButton.addEventListener("click", () => this.editNames(item));
     metadata.append(appSelect, editButton);
+    if (this.state.workspaces.length > 1) {
+      const moveButton = document.createElement("button");
+      moveButton.type = "button";
+      moveButton.className = "ghost";
+      moveButton.textContent = "移动到…";
+      moveButton.addEventListener("click", () => this.openMoveDialog(item, rowIndex));
+      metadata.appendChild(moveButton);
+    }
     nameTd.appendChild(metadata);
 
     const deleteBtn = document.createElement("button");
@@ -750,6 +758,45 @@ export class RequirementTracker {
     workspace.requirements.push(createEmptyRequirement());
     this.persist();
     this.renderTable();
+  }
+
+  openMoveDialog(item, rowIndex) {
+    const dialog = document.getElementById("moveDialog");
+    const form = document.getElementById("moveForm");
+    const select = document.getElementById("moveTarget");
+    const submit = document.getElementById("confirmMove");
+    const error = document.getElementById("moveError");
+    document.getElementById("moveName").textContent = item.name || item.shortName || `第${rowIndex + 1}条需求`;
+    const targets = this.state.workspaces.filter((workspace) => workspace.id !== this.state.activeWorkspaceId);
+    select.replaceChildren(new Option("请选择目标需求表", ""),
+      ...targets.map((workspace) => new Option(workspace.name, workspace.id)));
+    if (targets.length === 1) select.value = targets[0].id;
+    error.textContent = "";
+    document.getElementById("cancelMove").onclick = () => dialog.close();
+    dialog.oncancel = (event) => {
+      if (form.inert) event.preventDefault();
+    };
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (form.inert) return;
+      form.inert = true;
+      submit.textContent = "正在移动…";
+      error.textContent = "";
+      try {
+        const next = transferRequirement(this.state, item, select.value);
+        await saveState(next);
+        this.state = next;
+        dialog.close();
+        this.renderTable();
+      } catch (cause) {
+        console.error("移动需求失败", cause);
+        error.textContent = "移动未确认，请重试。";
+      } finally {
+        form.inert = false;
+        submit.textContent = "确认移动";
+      }
+    };
+    dialog.showModal();
   }
 
   deleteRequirement(id) {
