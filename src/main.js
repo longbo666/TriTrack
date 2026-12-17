@@ -24,6 +24,14 @@ async function bootstrap() {
   );
 
   document
+    .getElementById("workspaceFolder")
+    .addEventListener("change", (event) => tracker.selectFolder(event.target.value));
+
+  document
+    .getElementById("archiveWorkspace")
+    .addEventListener("click", () => tracker.toggleWorkspaceArchive());
+
+  document
     .getElementById("workspaceSelect")
     .addEventListener("change", (event) =>
       tracker.setActiveWorkspace(event.target.value)

@@ -87,6 +87,7 @@ export function createWorkspace(name, requirements = []) {
   return {
     id: generateId(),
     name: normalizedName,
+    archived: false,
     requirements: requirements.map((req) => normalizeRequirement(req)),
   };
 }
@@ -170,7 +171,7 @@ export function createInitialState() {
   };
 }
 
-export function normalizeState(data) {
+export function normalizeState(data, previousWorkspaces = []) {
   if (Array.isArray(data)) {
     const workspace = createWorkspace("默认工作空间", data);
     return {
@@ -191,6 +192,8 @@ export function normalizeState(data) {
     if (workspace?.id) {
       normalized.id = workspace.id;
     }
+    normalized.archived = workspace?.archived === true ||
+      (workspace?.archived === undefined && previousWorkspaces.some((ws) => ws.id === workspace?.id && ws.archived));
     return normalized;
   });
 

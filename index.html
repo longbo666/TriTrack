@@ -13,12 +13,19 @@
     <div class="card">
       <div class="workspace-header">
         <div class="workspace-title">
-          <select id="workspaceSelect" class="workspace-select"></select>
+          <label class="folder-label">目录
+            <select id="workspaceFolder">
+              <option value="active">使用中</option>
+              <option value="archive">归档</option>
+            </select>
+          </label>
+          <select id="workspaceSelect" class="workspace-select" aria-label="需求表"></select>
         </div>
         <div class="workspace-controls">
           <div class="workspace-actions">
             <button class="ghost" id="addWorkspace">新增</button>
             <button class="ghost" id="renameWorkspace">重命名</button>
+            <button class="ghost" id="archiveWorkspace">移入归档</button>
             <button class="ghost danger-text" id="deleteWorkspace">删除</button>
           </div>
           <div class="workspace-utilities">

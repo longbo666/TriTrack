@@ -26,7 +26,11 @@ export default async function handler(req, res) {
     try {
       const body = await readBody(req);
       const parsed = JSON.parse(body || "{}");
-      const normalized = normalizeState(parsed);
+      // 旧页面保存整份状态时没有目录字段，沿用已保存的归档位置。
+      const missingFolder = Array.isArray(parsed?.workspaces) &&
+        parsed.workspaces.some((ws) => ws?.id && ws.archived === undefined);
+      const previous = missingFolder ? await loadState() : null;
+      const normalized = normalizeState(parsed, previous?.workspaces);
       await saveState(normalized);
       res.status(200).json({ ok: true });
     } catch (error) {

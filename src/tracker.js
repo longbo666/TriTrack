@@ -147,18 +147,16 @@ export class RequirementTracker {
 
   renderWorkspaceHeader() {
     const select = document.getElementById("workspaceSelect");
-    if (!select) return;
-    select.innerHTML = "";
-    this.state.workspaces.forEach((workspace) => {
-      const option = document.createElement("option");
-      option.value = workspace.id;
-      option.textContent = workspace.name || "未命名空间";
-      if (workspace.id === this.state.activeWorkspaceId) {
-        option.selected = true;
-      }
-      select.appendChild(option);
-    });
-
+    const folder = document.getElementById("workspaceFolder");
+    const current = this.getActiveWorkspace();
+    for (const option of folder.options) {
+      option.disabled = !this.state.workspaces.some((ws) => ws.archived === (option.value === "archive"));
+    }
+    folder.value = current.archived ? "archive" : "active";
+    const tables = this.state.workspaces.filter((ws) => ws.archived === current.archived);
+    select.replaceChildren(...tables.map((ws) => new Option(ws.name, ws.id)));
+    select.value = current.id;
+    document.getElementById("archiveWorkspace").textContent = current.archived ? "移回使用中" : "移入归档";
   }
 
   setWorkView(mode) {
@@ -769,7 +767,9 @@ export class RequirementTracker {
     document.getElementById("moveName").textContent = item.name || item.shortName || `第${rowIndex + 1}条需求`;
     const targets = this.state.workspaces.filter((workspace) => workspace.id !== this.state.activeWorkspaceId);
     select.replaceChildren(new Option("请选择目标需求表", ""),
-      ...targets.map((workspace) => new Option(workspace.name, workspace.id)));
+      ...targets.map((workspace) => new Option(
+        workspace.archived ? `归档 / ${workspace.name}` : workspace.name, workspace.id
+      )));
     if (targets.length === 1) select.value = targets[0].id;
     error.textContent = "";
     document.getElementById("cancelMove").onclick = () => dialog.close();
@@ -815,6 +815,35 @@ export class RequirementTracker {
     this.render();
   }
 
+  selectFolder(folder) {
+    const first = this.state.workspaces.find((ws) => ws.archived === (folder === "archive"));
+    if (first) this.setActiveWorkspace(first.id);
+  }
+
+  async toggleWorkspaceArchive() {
+    const card = this.container.closest(".card");
+    if (card.inert) return;
+    const current = this.getActiveWorkspace();
+    const next = {
+      ...this.state,
+      workspaces: this.state.workspaces.map((ws) => ws === current ? { ...ws, archived: !ws.archived } : ws),
+    };
+    const button = document.getElementById("archiveWorkspace");
+    card.inert = true;
+    button.textContent = "正在移动…";
+    try {
+      await saveState(next);
+      this.state = next;
+    } catch (error) {
+      console.error("移动需求表失败", error);
+      alert("移动需求表未确认，请重试");
+    } finally {
+      card.inert = false;
+      this.renderWorkspaceHeader();
+      button.focus();
+    }
+  }
+
   addWorkspace() {
     const defaultName = `工作空间 ${this.state.workspaces.length + 1}`;
     const name = prompt("请输入新工作空间名称", defaultName);
@@ -857,7 +886,8 @@ export class RequirementTracker {
       (ws) => ws.id !== workspace.id
     );
     if (!this.state.workspaces.some((ws) => ws.id === this.state.activeWorkspaceId)) {
-      this.state.activeWorkspaceId = this.state.workspaces[0]?.id || null;
+      const next = this.state.workspaces.find((ws) => ws.archived === workspace.archived) || this.state.workspaces[0];
+      this.state.activeWorkspaceId = next.id;
     }
     this.ensureWorkspaceAvailability();
     this.persist();

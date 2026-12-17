@@ -45,7 +45,21 @@ h1 {
 }
 
 .workspace-title {
-  flex: 1;
+  flex: 1 1 350px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.folder-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .workspace-select {
@@ -55,7 +69,8 @@ h1 {
   border-bottom: 2px solid var(--border);
   border-radius: 0;
   background: transparent;
-  min-width: 240px;
+  flex: 1 1 230px;
+  min-width: 0;
   font-weight: 600;
   -webkit-appearance: none;
   -moz-appearance: none;

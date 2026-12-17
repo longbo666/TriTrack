@@ -11,6 +11,27 @@ import {
   parseWorkspacePayload,
 } from "../shared/state.js";
 
+test("旧表默认在使用中，整份导入和保存保留目录、表标识及行顺序", () => {
+  const state = normalizeState({ activeWorkspaceId: "old", workspaces: [
+    { id: "old", name: "同名", archived: true, requirements: [{ id: "b" }, { id: "a" }] },
+    { id: "new", name: "同名" },
+  ] });
+  assert.equal(state.workspaces[1].archived, false);
+  assert.equal(state.workspaces[0].archived, true);
+  assert.deepEqual(state.workspaces[0].requirements.map((row) => row.id), ["b", "a"]);
+  assert.deepEqual(normalizeState(state), state);
+  assert.deepEqual(parseWorkspacePayload(JSON.stringify(state)).state, state);
+  assert.equal(normalizeState([]).workspaces[0].archived, false);
+});
+
+test("旧页面保存时保留已有归档，新页面可明确移回使用中", () => {
+  const stored = [{ id: "old", archived: true }];
+  const data = { workspaces: [{ id: "old" }, { id: "new" }] };
+  assert.deepEqual(normalizeState(data, stored).workspaces.map((ws) => ws.archived), [true, false]);
+  data.workspaces[0].archived = false;
+  assert.equal(normalizeState(data, stored).workspaces[0].archived, false);
+});
+
 test("跨表移动保留整行和其他需求顺序，原状态可用于保存失败后重试", () => {
   const state = normalizeState({ workspaces: [
     { id: "a", requirements: [{ id: "first" }, { id: "move", name: "完整名称", shortName: "简称",
