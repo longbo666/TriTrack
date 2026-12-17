@@ -1,1 +1,7 @@
 .vercel
+.DS_Store
+/node_modules/
+/AGENTS.md
+/output/
+/.playwright-cli/
+/手机银行需求跟踪-*.json
