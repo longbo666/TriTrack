@@ -6,6 +6,7 @@ export const APP_OPTIONS = [
   "有数App",
   "收钱宝App",
   "智小窝 App",
+  "移动营销 app",
 ];
 
 export const PLATFORMS = [
